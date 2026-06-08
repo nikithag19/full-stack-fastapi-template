@@ -1,9 +1,9 @@
 import uuid
 from datetime import datetime, timezone
 
-from pydantic import EmailStr
-from sqlalchemy import DateTime
-from sqlmodel import Field, Relationship, SQLModel
+from pydantic import EmailStr, field_validator
+from sqlalchemy import JSON, DateTime
+from sqlmodel import Column, Field, Relationship, SQLModel
 
 
 def get_datetime_utc() -> datetime:
@@ -127,3 +127,120 @@ class TokenPayload(SQLModel):
 class NewPassword(SQLModel):
     token: str
     new_password: str = Field(min_length=8, max_length=128)
+
+
+# API keys
+
+VALID_API_KEY_SCOPES = frozenset({"items:read", "items:write", "users:read"})
+VALID_API_KEY_RATE_LIMITS = frozenset({60, 300, 1000})
+
+
+# Shared properties
+class ApiKeyBase(SQLModel):
+    name: str = Field(min_length=1, max_length=64)
+    scopes: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    rate_limit_per_min: int = 60
+
+
+# Properties to receive via API on creation
+class ApiKeyCreate(SQLModel):
+    name: str = Field(min_length=1, max_length=64)
+    scopes: list[str] = Field(min_length=1)
+    rate_limit_per_min: int = 60
+    expires_in_days: int | None = Field(default=None, gt=0, le=3650)
+
+    @field_validator("scopes")
+    @classmethod
+    def validate_scopes(cls, v: list[str]) -> list[str]:
+        unknown = set(v) - VALID_API_KEY_SCOPES
+        if unknown:
+            raise ValueError(f"Unknown scopes: {sorted(unknown)}")
+        # de-duplicate while preserving order
+        return list(dict.fromkeys(v))
+
+    @field_validator("rate_limit_per_min")
+    @classmethod
+    def validate_rate_limit(cls, v: int) -> int:
+        if v not in VALID_API_KEY_RATE_LIMITS:
+            raise ValueError(
+                f"rate_limit_per_min must be one of {sorted(VALID_API_KEY_RATE_LIMITS)}"
+            )
+        return v
+
+
+# Database model, database table inferred from class name
+class ApiKey(ApiKeyBase, table=True):
+    __tablename__ = "api_key"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: uuid.UUID = Field(
+        foreign_key="user.id", nullable=False, ondelete="CASCADE", index=True
+    )
+    key_prefix: str = Field(max_length=12, index=True)
+    key_hash: str = Field(max_length=64, unique=True, index=True)
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    expires_at: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    revoked_at: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    last_used_at: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
+    user: User | None = Relationship()
+
+
+# Properties to return via API (raw key never included)
+class ApiKeyPublic(ApiKeyBase):
+    id: uuid.UUID
+    key_prefix: str
+    created_at: datetime
+    expires_at: datetime | None = None
+    revoked_at: datetime | None = None
+    last_used_at: datetime | None = None
+
+
+# Returned exactly once, on creation: includes the raw key
+class ApiKeyWithSecret(ApiKeyPublic):
+    key: str
+
+
+class ApiKeysPublic(SQLModel):
+    data: list[ApiKeyPublic]
+    count: int
+
+
+# Admin views include the owning user's email
+class ApiKeyAdminPublic(ApiKeyPublic):
+    user_id: uuid.UUID
+    user_email: str
+
+
+class ApiKeysAdminPublic(SQLModel):
+    data: list[ApiKeyAdminPublic]
+    count: int
+
+
+# Audit log for administrative key actions
+class ApiKeyAuditLog(SQLModel, table=True):
+    __tablename__ = "api_key_audit_log"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    api_key_id: uuid.UUID = Field(
+        foreign_key="api_key.id", nullable=False, ondelete="CASCADE", index=True
+    )
+    action: str = Field(max_length=32)
+    revoked_by_user_id: uuid.UUID = Field(
+        foreign_key="user.id", nullable=False, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),  # type: ignore
+    )
