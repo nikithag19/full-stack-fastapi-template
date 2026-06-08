@@ -3,7 +3,113 @@
 import type { CancelablePromise } from './core/CancelablePromise';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { ItemsReadItemsData, ItemsReadItemsResponse, ItemsCreateItemData, ItemsCreateItemResponse, ItemsReadItemData, ItemsReadItemResponse, ItemsUpdateItemData, ItemsUpdateItemResponse, ItemsDeleteItemData, ItemsDeleteItemResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenResponse, LoginTestTokenResponse, LoginRecoverPasswordData, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordResponse, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentResponse, PrivateCreateUserData, PrivateCreateUserResponse, UsersReadUsersData, UsersReadUsersResponse, UsersCreateUserData, UsersCreateUserResponse, UsersReadUserMeResponse, UsersDeleteUserMeResponse, UsersUpdateUserMeData, UsersUpdateUserMeResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeResponse, UsersRegisterUserData, UsersRegisterUserResponse, UsersReadUserByIdData, UsersReadUserByIdResponse, UsersUpdateUserData, UsersUpdateUserResponse, UsersDeleteUserData, UsersDeleteUserResponse, UtilsTestEmailData, UtilsTestEmailResponse, UtilsHealthCheckResponse } from './types.gen';
+import type { ApiKeysReadApiKeysResponse, ApiKeysCreateApiKeyData, ApiKeysCreateApiKeyResponse, ApiKeysRevokeApiKeyData, ApiKeysRevokeApiKeyResponse, ApiKeysAdminReadApiKeysData, ApiKeysAdminReadApiKeysResponse, ApiKeysAdminRevokeApiKeyData, ApiKeysAdminRevokeApiKeyResponse, ItemsReadItemsData, ItemsReadItemsResponse, ItemsCreateItemData, ItemsCreateItemResponse, ItemsReadItemData, ItemsReadItemResponse, ItemsUpdateItemData, ItemsUpdateItemResponse, ItemsDeleteItemData, ItemsDeleteItemResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenResponse, LoginTestTokenResponse, LoginRecoverPasswordData, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordResponse, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentResponse, PrivateCreateUserData, PrivateCreateUserResponse, UsersReadUsersData, UsersReadUsersResponse, UsersCreateUserData, UsersCreateUserResponse, UsersUpdateUserMeData, UsersUpdateUserMeResponse, UsersReadUserMeData, UsersReadUserMeResponse, UsersDeleteUserMeResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeResponse, UsersRegisterUserData, UsersRegisterUserResponse, UsersReadUserByIdData, UsersReadUserByIdResponse, UsersUpdateUserData, UsersUpdateUserResponse, UsersDeleteUserData, UsersDeleteUserResponse, UtilsTestEmailData, UtilsTestEmailResponse, UtilsHealthCheckResponse } from './types.gen';
+
+export class ApiKeysService {
+    /**
+     * Read Api Keys
+     * List the calling user's API keys. The raw token is never returned.
+     * @returns ApiKeysPublic Successful Response
+     * @throws ApiError
+     */
+    public static readApiKeys(): CancelablePromise<ApiKeysReadApiKeysResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/api-keys'
+        });
+    }
+    
+    /**
+     * Create Api Key
+     * Create a new API key. Returns the raw token exactly once under ``key``.
+     * @param data The data for the request.
+     * @param data.requestBody
+     * @returns ApiKeyWithSecret Successful Response
+     * @throws ApiError
+     */
+    public static createApiKey(data: ApiKeysCreateApiKeyData): CancelablePromise<ApiKeysCreateApiKeyResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/api-keys',
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Revoke Api Key
+     * Revoke one of the caller's keys. 404 if not owned, 409 if already revoked.
+     * @param data The data for the request.
+     * @param data.apiKeyId
+     * @returns Message Successful Response
+     * @throws ApiError
+     */
+    public static revokeApiKey(data: ApiKeysRevokeApiKeyData): CancelablePromise<ApiKeysRevokeApiKeyResponse> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/api/v1/api-keys/{api_key_id}',
+            path: {
+                api_key_id: data.apiKeyId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Admin Read Api Keys
+     * List every API key across all users. Filterable + paginated (cap 100).
+     * @param data The data for the request.
+     * @param data.userEmail
+     * @param data.status
+     * @param data.scope
+     * @param data.skip
+     * @param data.limit
+     * @returns ApiKeysAdminPublic Successful Response
+     * @throws ApiError
+     */
+    public static adminReadApiKeys(data: ApiKeysAdminReadApiKeysData = {}): CancelablePromise<ApiKeysAdminReadApiKeysResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/api-keys/admin',
+            query: {
+                user_email: data.userEmail,
+                status: data.status,
+                scope: data.scope,
+                skip: data.skip,
+                limit: data.limit
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Admin Revoke Api Key
+     * Revoke any user's key and write an audit-log entry attributing the action.
+     * @param data The data for the request.
+     * @param data.apiKeyId
+     * @returns Message Successful Response
+     * @throws ApiError
+     */
+    public static adminRevokeApiKey(data: ApiKeysAdminRevokeApiKeyData): CancelablePromise<ApiKeysAdminRevokeApiKeyResponse> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/api/v1/api-keys/admin/{api_key_id}',
+            path: {
+                api_key_id: data.apiKeyId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+}
 
 export class ItemsService {
     /**
@@ -12,6 +118,7 @@ export class ItemsService {
      * @param data The data for the request.
      * @param data.skip
      * @param data.limit
+     * @param data.xApiKey
      * @returns ItemsPublic Successful Response
      * @throws ApiError
      */
@@ -19,6 +126,9 @@ export class ItemsService {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/api/v1/items/',
+            headers: {
+                'X-API-Key': data.xApiKey
+            },
             query: {
                 skip: data.skip,
                 limit: data.limit
@@ -34,6 +144,7 @@ export class ItemsService {
      * Create new item.
      * @param data The data for the request.
      * @param data.requestBody
+     * @param data.xApiKey
      * @returns ItemPublic Successful Response
      * @throws ApiError
      */
@@ -41,6 +152,9 @@ export class ItemsService {
         return __request(OpenAPI, {
             method: 'POST',
             url: '/api/v1/items/',
+            headers: {
+                'X-API-Key': data.xApiKey
+            },
             body: data.requestBody,
             mediaType: 'application/json',
             errors: {
@@ -54,6 +168,7 @@ export class ItemsService {
      * Get item by ID.
      * @param data The data for the request.
      * @param data.id
+     * @param data.xApiKey
      * @returns ItemPublic Successful Response
      * @throws ApiError
      */
@@ -63,6 +178,9 @@ export class ItemsService {
             url: '/api/v1/items/{id}',
             path: {
                 id: data.id
+            },
+            headers: {
+                'X-API-Key': data.xApiKey
             },
             errors: {
                 422: 'Validation Error'
@@ -76,6 +194,7 @@ export class ItemsService {
      * @param data The data for the request.
      * @param data.id
      * @param data.requestBody
+     * @param data.xApiKey
      * @returns ItemPublic Successful Response
      * @throws ApiError
      */
@@ -85,6 +204,9 @@ export class ItemsService {
             url: '/api/v1/items/{id}',
             path: {
                 id: data.id
+            },
+            headers: {
+                'X-API-Key': data.xApiKey
             },
             body: data.requestBody,
             mediaType: 'application/json',
@@ -99,6 +221,7 @@ export class ItemsService {
      * Delete an item.
      * @param data The data for the request.
      * @param data.id
+     * @param data.xApiKey
      * @returns Message Successful Response
      * @throws ApiError
      */
@@ -108,6 +231,9 @@ export class ItemsService {
             url: '/api/v1/items/{id}',
             path: {
                 id: data.id
+            },
+            headers: {
+                'X-API-Key': data.xApiKey
             },
             errors: {
                 422: 'Validation Error'
@@ -280,32 +406,6 @@ export class UsersService {
     }
     
     /**
-     * Read User Me
-     * Get current user.
-     * @returns UserPublic Successful Response
-     * @throws ApiError
-     */
-    public static readUserMe(): CancelablePromise<UsersReadUserMeResponse> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/api/v1/users/me'
-        });
-    }
-    
-    /**
-     * Delete User Me
-     * Delete own user.
-     * @returns Message Successful Response
-     * @throws ApiError
-     */
-    public static deleteUserMe(): CancelablePromise<UsersDeleteUserMeResponse> {
-        return __request(OpenAPI, {
-            method: 'DELETE',
-            url: '/api/v1/users/me'
-        });
-    }
-    
-    /**
      * Update User Me
      * Update own user.
      * @param data The data for the request.
@@ -322,6 +422,40 @@ export class UsersService {
             errors: {
                 422: 'Validation Error'
             }
+        });
+    }
+    
+    /**
+     * Read User Me
+     * Get current user. Accepts either a JWT or an ``X-API-Key`` (any scope).
+     * @param data The data for the request.
+     * @param data.xApiKey
+     * @returns UserPublic Successful Response
+     * @throws ApiError
+     */
+    public static readUserMe(data: UsersReadUserMeData = {}): CancelablePromise<UsersReadUserMeResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/users/me',
+            headers: {
+                'X-API-Key': data.xApiKey
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Delete User Me
+     * Delete own user.
+     * @returns Message Successful Response
+     * @throws ApiError
+     */
+    public static deleteUserMe(): CancelablePromise<UsersDeleteUserMeResponse> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/api/v1/users/me'
         });
     }
     
