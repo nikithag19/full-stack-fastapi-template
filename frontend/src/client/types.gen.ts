@@ -202,21 +202,18 @@ export type ApiKeysAdminRevokeApiKeyResponse = (Message);
 export type ItemsReadItemsData = {
     limit?: number;
     skip?: number;
-    xApiKey?: (string | null);
 };
 
 export type ItemsReadItemsResponse = (ItemsPublic);
 
 export type ItemsCreateItemData = {
     requestBody: ItemCreate;
-    xApiKey?: (string | null);
 };
 
 export type ItemsCreateItemResponse = (ItemPublic);
 
 export type ItemsReadItemData = {
     id: string;
-    xApiKey?: (string | null);
 };
 
 export type ItemsReadItemResponse = (ItemPublic);
@@ -224,14 +221,12 @@ export type ItemsReadItemResponse = (ItemPublic);
 export type ItemsUpdateItemData = {
     id: string;
     requestBody: ItemUpdate;
-    xApiKey?: (string | null);
 };
 
 export type ItemsUpdateItemResponse = (ItemPublic);
 
 export type ItemsDeleteItemData = {
     id: string;
-    xApiKey?: (string | null);
 };
 
 export type ItemsDeleteItemResponse = (Message);
@@ -281,19 +276,15 @@ export type UsersCreateUserData = {
 
 export type UsersCreateUserResponse = (UserPublic);
 
+export type UsersReadUserMeResponse = (UserPublic);
+
+export type UsersDeleteUserMeResponse = (Message);
+
 export type UsersUpdateUserMeData = {
     requestBody: UserUpdateMe;
 };
 
 export type UsersUpdateUserMeResponse = (UserPublic);
-
-export type UsersReadUserMeData = {
-    xApiKey?: (string | null);
-};
-
-export type UsersReadUserMeResponse = (UserPublic);
-
-export type UsersDeleteUserMeResponse = (Message);
 
 export type UsersUpdatePasswordMeData = {
     requestBody: UpdatePassword;

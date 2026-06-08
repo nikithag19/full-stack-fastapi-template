@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Annotated
 
 import jwt
-from fastapi import BackgroundTasks, Depends, Header, HTTPException, status
+from fastapi import BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jwt.exceptions import InvalidTokenError
 from pydantic import ValidationError
@@ -31,7 +31,6 @@ def get_db() -> Generator[Session, None, None]:
 SessionDep = Annotated[Session, Depends(get_db)]
 # Token may be absent because an API-key request supplies no bearer token.
 TokenDep = Annotated[str | None, Depends(reusable_oauth2)]
-ApiKeyHeader = Annotated[str | None, Header(alias="X-API-Key")]
 RateLimiterDep = Annotated[TokenBucketRateLimiter, Depends(get_rate_limiter)]
 
 
@@ -100,11 +99,11 @@ _INVALID_KEY = HTTPException(
 
 
 def get_current_principal(
+    request: Request,
     session: SessionDep,
     background_tasks: BackgroundTasks,
     rate_limiter: RateLimiterDep,
     token: TokenDep = None,
-    x_api_key: ApiKeyHeader = None,
 ) -> Principal:
     """Resolve the request principal from an API key, else fall back to JWT.
 
@@ -113,7 +112,13 @@ def get_current_principal(
     Its per-key rate limit is enforced here; on success ``last_used_at`` is
     updated fire-and-forget via a background task so the write never blocks the
     response.
+
+    The key is read from the raw request headers rather than a typed ``Header``
+    dependency so it does not surface as a parameter on every dual-auth
+    endpoint in the generated OpenAPI client (browser clients use JWT; API keys
+    are a server-to-server concern).
     """
+    x_api_key = request.headers.get("X-API-Key")
     if x_api_key:
         api_key = crud.get_api_key_by_raw(session=session, raw_key=x_api_key)
         if api_key is None:
