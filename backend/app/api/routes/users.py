@@ -6,6 +6,7 @@ from sqlmodel import col, delete, func, select
 
 from app import crud
 from app.api.deps import (
+    CurrentPrincipal,
     CurrentUser,
     SessionDep,
     get_current_active_superuser,
@@ -122,11 +123,11 @@ def update_password_me(
 
 
 @router.get("/me", response_model=UserPublic)
-def read_user_me(current_user: CurrentUser) -> Any:
+def read_user_me(principal: CurrentPrincipal) -> Any:
     """
-    Get current user.
+    Get current user. Accepts either a JWT or an ``X-API-Key`` (any scope).
     """
-    return current_user
+    return principal.user
 
 
 @router.delete("/me", response_model=Message)

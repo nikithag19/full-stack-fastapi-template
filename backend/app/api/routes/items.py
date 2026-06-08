@@ -1,22 +1,30 @@
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import col, func, select
 
-from app.api.deps import CurrentUser, SessionDep
+from app.api.deps import CurrentPrincipal, SessionDep, require_scope
 from app.models import Item, ItemCreate, ItemPublic, ItemsPublic, ItemUpdate, Message
 
 router = APIRouter(prefix="/items", tags=["items"])
 
 
-@router.get("/", response_model=ItemsPublic)
+@router.get(
+    "/",
+    response_model=ItemsPublic,
+    dependencies=[Depends(require_scope("items:read"))],
+)
 def read_items(
-    session: SessionDep, current_user: CurrentUser, skip: int = 0, limit: int = 100
+    session: SessionDep,
+    principal: CurrentPrincipal,
+    skip: int = 0,
+    limit: int = 100,
 ) -> Any:
     """
     Retrieve items.
     """
+    current_user = principal.user
 
     if current_user.is_superuser:
         count_statement = select(func.count()).select_from(Item)
@@ -45,11 +53,16 @@ def read_items(
     return ItemsPublic(data=items_public, count=count)
 
 
-@router.get("/{id}", response_model=ItemPublic)
-def read_item(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> Any:
+@router.get(
+    "/{id}",
+    response_model=ItemPublic,
+    dependencies=[Depends(require_scope("items:read"))],
+)
+def read_item(session: SessionDep, principal: CurrentPrincipal, id: uuid.UUID) -> Any:
     """
     Get item by ID.
     """
+    current_user = principal.user
     item = session.get(Item, id)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
@@ -58,31 +71,40 @@ def read_item(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> 
     return item
 
 
-@router.post("/", response_model=ItemPublic)
+@router.post(
+    "/",
+    response_model=ItemPublic,
+    dependencies=[Depends(require_scope("items:write"))],
+)
 def create_item(
-    *, session: SessionDep, current_user: CurrentUser, item_in: ItemCreate
+    *, session: SessionDep, principal: CurrentPrincipal, item_in: ItemCreate
 ) -> Any:
     """
     Create new item.
     """
-    item = Item.model_validate(item_in, update={"owner_id": current_user.id})
+    item = Item.model_validate(item_in, update={"owner_id": principal.user.id})
     session.add(item)
     session.commit()
     session.refresh(item)
     return item
 
 
-@router.put("/{id}", response_model=ItemPublic)
+@router.put(
+    "/{id}",
+    response_model=ItemPublic,
+    dependencies=[Depends(require_scope("items:write"))],
+)
 def update_item(
     *,
     session: SessionDep,
-    current_user: CurrentUser,
+    principal: CurrentPrincipal,
     id: uuid.UUID,
     item_in: ItemUpdate,
 ) -> Any:
     """
     Update an item.
     """
+    current_user = principal.user
     item = session.get(Item, id)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
@@ -96,13 +118,17 @@ def update_item(
     return item
 
 
-@router.delete("/{id}")
+@router.delete(
+    "/{id}",
+    dependencies=[Depends(require_scope("items:write"))],
+)
 def delete_item(
-    session: SessionDep, current_user: CurrentUser, id: uuid.UUID
+    session: SessionDep, principal: CurrentPrincipal, id: uuid.UUID
 ) -> Message:
     """
     Delete an item.
     """
+    current_user = principal.user
     item = session.get(Item, id)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
